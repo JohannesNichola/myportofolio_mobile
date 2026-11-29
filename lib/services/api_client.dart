@@ -2,6 +2,8 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 import 'package:myportofolio_mobile/config.dart';
+import 'package:myportofolio_mobile/models/education.dart';
+import 'package:myportofolio_mobile/models/experience.dart';
 import 'package:myportofolio_mobile/models/project.dart';
 
 /// Kesalahan dari server atau jaringan; [message] siap ditampilkan ke pengguna.
@@ -16,6 +18,7 @@ class ApiException implements Exception {
 }
 
 /// Klien HTTP untuk backend Django (`/api/v1/`).
+/// GET bersifat publik; POST wajib membawa token (`Authorization: Token ...`).
 class ApiClient {
   ApiClient({http.Client? client, this.baseUrl = apiBaseUrl})
     : _client = client ?? http.Client();
@@ -31,31 +34,35 @@ class ApiClient {
     if (token != null) 'Authorization': 'Token $token',
   };
 
-  Future<List<Project>> getProjects() async {
-    final response = await _send(
-      () => _client.get(_uri('projects/'), headers: _headers()),
-    );
-    final data = jsonDecode(utf8.decode(response.bodyBytes)) as List<dynamic>;
-    return data
-        .map((item) => Project.fromJson(item as Map<String, dynamic>))
-        .toList();
-  }
+  // --- Project ---
 
-  Future<Project> createProject(
-    Project project, {
+  Future<List<Project>> getProjects() =>
+      _getList('projects/', Project.fromJson);
+
+  Future<Project> createProject(Project project, {required String token}) =>
+      _post('projects/', project.toJson(), token, Project.fromJson);
+
+  // --- Experience ---
+
+  Future<List<Experience>> getExperiences() =>
+      _getList('experiences/', Experience.fromJson);
+
+  Future<Experience> createExperience(
+    Experience experience, {
     required String token,
-  }) async {
-    final response = await _send(
-      () => _client.post(
-        _uri('projects/'),
-        headers: _headers(token: token),
-        body: jsonEncode(project.toJson()),
-      ),
-    );
-    return Project.fromJson(
-      jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>,
-    );
-  }
+  }) => _post('experiences/', experience.toJson(), token, Experience.fromJson);
+
+  // --- Education ---
+
+  Future<List<Education>> getEducations() =>
+      _getList('educations/', Education.fromJson);
+
+  Future<Education> createEducation(
+    Education education, {
+    required String token,
+  }) => _post('educations/', education.toJson(), token, Education.fromJson);
+
+  // --- Autentikasi ---
 
   /// Menukar username dan password dengan token.
   Future<String> obtainToken(String username, String password) async {
@@ -74,6 +81,37 @@ class ApiClient {
   Future<void> logout({required String token}) async {
     await _send(
       () => _client.post(_uri('auth/logout/'), headers: _headers(token: token)),
+    );
+  }
+
+  // --- Helper ---
+
+  Future<List<T>> _getList<T>(
+    String path,
+    T Function(Map<String, dynamic> json) fromJson,
+  ) async {
+    final response = await _send(
+      () => _client.get(_uri(path), headers: _headers()),
+    );
+    final data = jsonDecode(utf8.decode(response.bodyBytes)) as List<dynamic>;
+    return data.map((item) => fromJson(item as Map<String, dynamic>)).toList();
+  }
+
+  Future<T> _post<T>(
+    String path,
+    Map<String, dynamic> body,
+    String token,
+    T Function(Map<String, dynamic> json) fromJson,
+  ) async {
+    final response = await _send(
+      () => _client.post(
+        _uri(path),
+        headers: _headers(token: token),
+        body: jsonEncode(body),
+      ),
+    );
+    return fromJson(
+      jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>,
     );
   }
 
