@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:myportofolio_mobile/models/education.dart';
 import 'package:myportofolio_mobile/models/project.dart';
 import 'package:myportofolio_mobile/services/api_client.dart';
 
@@ -71,6 +72,79 @@ void main() {
       );
 
       expect(created.id, 'x');
+    },
+  );
+
+  test(
+    'getExperiences mengurai daftar dan thumbnail kosong menjadi null',
+    () async {
+      final api = clientWith((request) async {
+        expect(request.url.toString(), 'http://test/api/v1/experiences/');
+        return http.Response(
+          jsonEncode([
+            {
+              'id': 'e1',
+              'title': 'Backend Intern',
+              'company': 'PT Contoh',
+              'description': 'Membangun API',
+              'category': 'internship',
+              'category_display': 'Internship',
+              'thumbnail': null,
+              'started_at': 'Juni 2025',
+              'ended_at': null,
+              'is_ongoing': true,
+              'star_count': 2,
+              'starred_by_names': 'andi, budi',
+            },
+          ]),
+          200,
+        );
+      });
+
+      final items = await api.getExperiences();
+
+      expect(items.single.company, 'PT Contoh');
+      expect(items.single.thumbnail, isNull);
+      expect(items.single.starCount, 2);
+    },
+  );
+
+  test(
+    'createEducation mengirim token dan hanya field yang boleh ditulis',
+    () async {
+      final api = clientWith((request) async {
+        expect(request.url.toString(), 'http://test/api/v1/educations/');
+        expect(request.headers['Authorization'], 'Token abc');
+        final body = jsonDecode(request.body) as Map<String, dynamic>;
+        expect(body['institution'], 'Universitas Indonesia');
+        expect(body['thumbnail'], isNull);
+        expect(body.containsKey('star_count'), isFalse);
+        expect(body.containsKey('id'), isFalse);
+        return http.Response(
+          jsonEncode({
+            'id': 'd1',
+            'title': 'S1 Ilmu Komputer',
+            'institution': 'Universitas Indonesia',
+            'description': '',
+            'category': 'formal-edu',
+            'started_at': 'Agustus 2024',
+            'ended_at': null,
+          }),
+          201,
+        );
+      });
+
+      final created = await api.createEducation(
+        const Education(
+          title: 'S1 Ilmu Komputer',
+          institution: 'Universitas Indonesia',
+          category: 'formal-edu',
+          startedAt: '2024-08-01',
+        ),
+        token: 'abc',
+      );
+
+      expect(created.id, 'd1');
     },
   );
 
