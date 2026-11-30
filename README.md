@@ -1,3 +1,5 @@
+[![Flutter CI/CD](https://github.com/JohannesNichola/myportofolio_mobile/actions/workflows/main.yaml/badge.svg)](https://github.com/JohannesNichola/myportofolio_mobile/actions/workflows/main.yaml)
+
 Nama : Johannes Nichola Simatupang
 
 NPM : 2406495930
@@ -13,8 +15,15 @@ Aplikasi mobile portofolio pribadi berbasis Flutter yang dikembangkan sebagai pr
 1. Pasang Flutter SDK (Dart SDK sudah ikut di dalamnya) dan pastikan `flutter --version` berjalan di terminal.
 2. Clone repository `git clone https://github.com/JohannesNichola/myportofolio_mobile.git`
 3. Masuk ke folder proyek `cd myportofolio_mobile`
-4. Unduh dependensi `flutter pub get`, lalu buat file model dengan `dart run build_runner build --delete-conflicting-outputs`
-5. Jalankan backend Django (`python manage.py runserver`), lalu jalankan aplikasi di Google Chrome `flutter run -d chrome --dart-define=API_BASE_URL=http://localhost:8000`
+4. Unduh dependensi `flutter pub get`
+5. Buat berkas model (`*.g.dart`, tidak ikut di-commit) dengan `dart run build_runner build --delete-conflicting-outputs`
+6. Untuk backend lokal, clone repositori Django, jalankan `python manage.py runserver`, lalu jalankan aplikasi di Google Chrome dengan `flutter run -d chrome --dart-define=API_BASE_URL=http://localhost:8000`
+7. Backend yang sudah di-deploy: `flutter run -d chrome --dart-define=API_BASE_URL=https://johannes-nichola-myportofolio.pws.cs.ui.ac.id`
+
+Tanpa `--dart-define`, alamat bawaan adalah `http://10.0.2.2:8000` (localhost komputer dari emulator Android). Membaca data bersifat publik, sedangkan menambah data memerlukan login dengan akun superuser Django.
+
+- Repositori backend Django: https://github.com/JohannesNichola/myportofolio
+- URL API: https://johannes-nichola-myportofolio.pws.cs.ui.ac.id/api/v1/
 
 ## Progres Mingguan
 
@@ -57,6 +66,14 @@ Aplikasi mobile portofolio pribadi berbasis Flutter yang dikembangkan sebagai pr
 - Menambahkan GitHub Actions (`.github/workflows/main.yaml`) untuk analisis, pengujian, dan build APK yang diunggah sebagai artifact.
 - Mengerjakan setiap perubahan pada branch terpisah dengan conventional commits, lalu menggabungkannya ke `main`.
 
+### Tugas 9
+
+- Membuat model Experience dan Education dengan `json_serializable`, lalu memperluas `ApiClient` dengan GET publik dan POST terautentikasi untuk keduanya.
+- Membuat List Screen (`FutureBuilder`, `RefreshIndicator`, tombol Retry, dan tampilan kosong) serta Detail Screen untuk Experience dan Education, lalu menghubungkannya ke kartu aksi dan `LeftDrawer`.
+- Mengubah form Experience dan Education agar memakai `ensureLoggedIn`, mengirim POST dengan token, dan menangani 401 dengan menghapus sesi lalu meminta login ulang.
+- Menambahkan tes `MockClient` untuk `ApiClient`, tes widget untuk daftar dan guard login, serta badge status CI.
+- Mengerjakan setiap perubahan pada branch terpisah dengan conventional commits, lalu menggabungkannya ke `main`.
+
 ## Pertanyaan Reflektif
 
 ### Tugas 7
@@ -97,6 +114,16 @@ Aplikasi mobile portofolio pribadi berbasis Flutter yang dikembangkan sebagai pr
 
 4. `GlobalKey<FormState>` dipasang pada `Form` agar tombol Simpan, yang berada di luar field, bisa mengakses `FormState` lewat `_formKey.currentState`. `validator` pada tiap field mengembalikan pesan error jika input tidak sesuai aturan, atau `null` jika valid. `validate()` menjalankan semua validator sekaligus, menampilkan pesan di kolom terkait, dan mengembalikan `true` hanya jika semuanya valid, sehingga dialog ringkasan hanya muncul pada kondisi itu. Contoh nilai yang ditolak adalah judul yang hanya berisi spasi, field thumbnail yang hanya berisi nilai `abc` atau invalid URL, dan tanggal selesai yang lebih dahulu (secara tanggal) dari tanggal mulai. Jenis input atau papan ketik saja tidak cukup, karena `TextInputType.url` hanya mengubah susunan keyboard dan tidak mencegah teks yang ditempel. Pemilih tanggal juga tidak bisa memeriksa hubungan antarfield dan batas 255 karakter seperti pada model Django.
 
+### Assignment 9
+
+1. Dengan `@JsonSerializable(fieldRename: FieldRename.snake)`, field Dart seperti `startedAt` otomatis dipetakan ke `started_at` di JSON, dan kesalahan penamaan terdeteksi oleh analyzer saat kompilasi. Jika memakai `Map<String, dynamic>` mentah dari widget, kunci berupa string yang salah ketik baru ketahuan saat dijalankan. `@JsonKey(includeToJson: false)` menjaga field yang ditentukan server (`id`, `category_display`, `is_ongoing`, `star_count`, `starred_by_names`) tidak ikut dikirim saat POST. Bug yang dicegah pada model Experience: jika saya menulis `{'startedAt': ...}` bukan `{'started_at': ...}`, Django membalas 400 karena `started_at` dianggap kosong. Dengan model, `toJson()` selalu menghasilkan kunci yang benar, dan form hanya mengisi `startedAt` dengan `formatDate()` yang berformat `yyyy-MM-dd`, padahal server mengirim balik "Juni 2025" yang tidak bisa dibaca sebagai input.
+
+2. `Future` untuk `FutureBuilder` harus dibuat di `initState()`, bukan di `build()`, karena `build()` bisa dipanggil berkali-kali, misalnya saat `setState`, keyboard muncul, atau parent dibangun ulang. Kalau `Future` dibuat di dalam `build()`, setiap pemanggilan mengirim request baru, sehingga data terus dimuat ulang dan loading berkedip. `initState()` cuma dijalankan sekali, jadi `FutureBuilder` memakai `Future` yang sama, dan hanya `_refresh()` yang sengaja membuat `Future` baru. `ApiClient` melempar `ApiException` karena `null` tidak memberi tahu apa yang salah, jadi UI tidak bisa membedakan 401 (harus login ulang), 400 (pesan validasi), 500, atau tidak ada jaringan, dan pemanggil bisa lupa mengecek `null`. `ApiException` membawa `statusCode` dan `message`, jadi `FutureBuilder` cukup memakai `snapshot.hasError` dan form bisa menangani 401 secara khusus.
+
+3. `SessionAuthentication` memakai cookie `sessionid` yang disimpan dan dikirim otomatis oleh browser, ditambah token CSRF, sehingga cocok untuk website Django yang satu origin. `TokenAuthentication` meminta klien mengirim header `Authorization: Token <key>` di setiap request. Token ini didapat dari `auth/token/` dan dihapus lewat `auth/logout/`. Aplikasi mobile tidak punya cookie dan CSRF seperti browser, dan Flutter di Chrome atau emulator berjalan di origin yang berbeda dari Django, jadi token jauh lebih sederhana. `SessionAuthentication` tetap aktif karena website, halaman login Django, dan browsable API masih memakai sesi. Keduanya berjalan berdampingan, dengan `TokenAuthentication` di urutan pertama sehingga request tanpa kredensial dibalas 401, bukan 403.
+
+4. Peran job `build` adalah memanggil workflow `very_good_workflows` yang menyiapkan Flutter, menjalankan `flutter pub get` dan `build_runner`, lalu mengecek format kode, menjalankan `flutter analyze`, dan `flutter test` beserta coverage (`*.g.dart` dikecualikan, `min_coverage` saya set 0). Job `build_apk` baru jalan setelah `build` lulus (`needs: build`), memasang Flutter dengan versi yang saya kunci, menjalankan `build_runner`, membangun `flutter build apk --release` dengan `--dart-define=API_BASE_URL=${{ vars.API_BASE_URL }}`, lalu mengunggah `app-release.apk` sebagai artifact `app-release-apk`. File `*.g.dart` masuk `.gitignore` karena hasil generate yang selalu bisa dibuat ulang dari model, sehingga tidak mengotori riwayat Git atau menimbulkan konflik. CI tetap bisa menganalisis dan membangun karena `build_runner` dijalankan lebih dulu di langkah `setup` dan sebelum `flutter build`.
+
 ## AI Disclosure
 
 ### Tugas 7
@@ -106,3 +133,7 @@ Dalam pengerjaan tugas ini, saya menggunakan GenAI Claude untuk menyesuaikan pro
 ### Tugas 8
 
 Dalam pengerjaan tugas ini, saya menggunakan GenAI Claude untuk menyesuaikan form Experience, Education, dan Project dengan model pada project myportofolio, yaitu field, pilihan kategori, dan aturan validasinya. GenAI juga membantu saya memisahkan komponen form agar kode tidak berulang, menyusun alur branch dan commit, serta memperdalam pemahaman saya tentang `Navigator`, `Form`, dan validasi. Meskipun demikian, saya sendiri yang menjalankan `flutter analyze`, `flutter test`, dan `flutter run`, lalu menguji semua form, validasi, dan navigasi secara manual di Chrome. Saya pun cek program perbaris, memperbaiki error overflow pada header drawer yang muncul saat tes, dan menyesuaikan tampilan halaman utama sesuai keinginan saya.
+
+### Assignment 9
+
+Dalam pengerjaan tugas ini, saya menggunakan GenAI Claude untuk membantu saya menyesuaikan pola Tutorial 10 ke bagian Experience dan Education, yaitu model `json_serializable`, perluasan `ApiClient`, List dan Detail Screen, form dengan `ensureLoggedIn` dan penanganan 401, tes `MockClient`, serta workflow CI. GenAI juga menjelaskan konsep seperti `FutureBuilder`, `provider`, dan perbedaan Session dan Token Authentication. Namun GenAI tidak bisa menjalankan Flutter, sehingga kodenya tidak terverifikasi sampai saya menjalankannya sendiri. Dari situ saya menemukan dan memperbaiki beberapa kesalahan seperti `api_client.dart` yang tersimpan di folder yang salah, atribut `android:name` ganda di `AndroidManifest.xml` hasil salinan contoh, dan kegagalan job `build_apk` karena Flutter versi `stable` di CI menuntut Android Gradle Plugin yang lebih baru, yang saya atasi dengan mengunci `flutter-version`. Saya sendiri yang menjalankan `dart format`, `flutter analyze`, `flutter test`, dan `flutter run`, menguji login, POST, dan penanganan 401 secara manual.
