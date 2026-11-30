@@ -4,6 +4,13 @@ import 'package:myportofolio_mobile/utils/validators.dart';
 import 'package:myportofolio_mobile/widgets/form_inputs.dart';
 import 'package:myportofolio_mobile/widgets/left_drawer.dart';
 import 'package:myportofolio_mobile/widgets/summary_dialog.dart';
+import 'package:myportofolio_mobile/models/education.dart';
+import 'package:myportofolio_mobile/screens/education_list_screen.dart';
+import 'package:myportofolio_mobile/services/api_client.dart';
+import 'package:myportofolio_mobile/services/auth_state.dart';
+import 'package:myportofolio_mobile/widgets/api_error.dart';
+import 'package:myportofolio_mobile/widgets/auth_guard.dart';
+import 'package:provider/provider.dart';
 
 /// Halaman form untuk menambahkan Education (field mengikuti model Django).
 class EducationFormPage extends StatefulWidget {
@@ -33,40 +40,72 @@ class _EducationFormPageState extends State<EducationFormPage> {
   String _thumbnail = '';
   DateTime? _startedAt;
   DateTime? _endedAt;
+  bool _isSaving = false;
 
-  /// Memvalidasi form; jika lolos, tampilkan ringkasan lalu kosongkan form.
+  /// Memvalidasi form, mengirim ke backend dengan token, lalu membuka daftar
+  /// Education yang sudah memuat entri baru.
   Future<void> _save() async {
-    if (!_formKey.currentState!.validate()) return;
+    if (_isSaving || !_formKey.currentState!.validate()) return;
 
-    await showSummaryDialog(
-      context: context,
-      title: 'Education berhasil ditambahkan!',
-      data: {
-        'Title': _title.trim(),
-        'Institution': _institution.trim(),
-        'Description': orDash(_description),
-        'Category': _categories[_category]!,
-        'Thumbnail': orDash(_thumbnail),
-        'Start Date': formatDate(_startedAt!),
-        'End Date': _endedAt == null ? 'Ongoing' : formatDate(_endedAt!),
-      },
-    );
+    final auth = context.read<AuthState>();
+    final api = context.read<ApiClient>();
+    final messenger = ScaffoldMessenger.of(context);
 
+    // Jaga-jaga jika pengguna sudah logout saat halaman ini terbuka.
+    if (!await ensureLoggedIn(context)) return;
     if (!mounted) return;
-    _resetForm();
-  }
 
-  void _resetForm() {
-    _formKey.currentState!.reset();
+    final thumbnail = _thumbnail.trim();
     setState(() {
-      _title = '';
-      _institution = '';
-      _description = '';
-      _category = _defaultCategory;
-      _thumbnail = '';
-      _startedAt = null;
-      _endedAt = null;
+      _isSaving = true;
     });
+    try {
+      await api.createEducation(
+        Education(
+          title: _title.trim(),
+          institution: _institution.trim(),
+          description: _description.trim(),
+          category: _category,
+          thumbnail: thumbnail.isEmpty ? null : thumbnail,
+          startedAt: formatDate(_startedAt!),
+          endedAt: _endedAt == null ? null : formatDate(_endedAt!),
+        ),
+        token: auth.token!,
+      );
+      if (!mounted) return;
+
+      await showSummaryDialog(
+        context: context,
+        title: 'Education berhasil ditambahkan!',
+        data: {
+          'Title': _title.trim(),
+          'Institution': _institution.trim(),
+          'Description': orDash(_description),
+          'Category': _categories[_category]!,
+          'Thumbnail': orDash(_thumbnail),
+          'Start Date': formatDate(_startedAt!),
+          'End Date': _endedAt == null ? 'Ongoing' : formatDate(_endedAt!),
+        },
+      );
+      if (!mounted) return;
+
+      // Daftar baru memuat ulang data, jadi entri yang baru dibuat langsung tampil.
+      Navigator.pushReplacement(
+        context,
+        MaterialPageRoute(builder: (context) => const EducationListScreen()),
+      );
+    } on ApiException catch (e) {
+      final sessionExpired = await showApiError(messenger, auth, e);
+      if (sessionExpired && mounted) {
+        await ensureLoggedIn(context);
+      }
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isSaving = false;
+        });
+      }
+    }
   }
 
   @override
