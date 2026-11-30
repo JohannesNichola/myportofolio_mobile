@@ -7,6 +7,8 @@ import 'package:myportofolio_mobile/widgets/left_drawer.dart';
 import 'package:myportofolio_mobile/widgets/project_card.dart';
 import 'package:myportofolio_mobile/screens/project_list_screen.dart';
 import 'package:myportofolio_mobile/widgets/auth_guard.dart';
+import 'package:myportofolio_mobile/screens/education_list_screen.dart';
+import 'package:myportofolio_mobile/screens/experience_list_screen.dart';
 
 /// Halaman utama aplikasi MyPortfolio Mobile.
 class MyHomePage extends StatelessWidget {
@@ -17,8 +19,18 @@ class MyHomePage extends StatelessWidget {
   final String kelas = "PBP C";
 
   final List<ItemHomepage> items = [
-    ItemHomepage("Experience", Icons.work, AppColors.experience),
-    ItemHomepage("Education", Icons.school, AppColors.education),
+    ItemHomepage(
+      "Experience",
+      Icons.work,
+      AppColors.experience,
+      page: const ExperienceListScreen(),
+    ),
+    ItemHomepage(
+      "Education",
+      Icons.school,
+      AppColors.education,
+      page: const EducationListScreen(),
+    ),
     ItemHomepage(
       "Project",
       Icons.folder,
@@ -30,12 +42,14 @@ class MyHomePage extends StatelessWidget {
       Icons.add_circle,
       AppColors.addExperience,
       page: const ExperienceFormPage(),
+      requiresLogin: true,
     ),
     ItemHomepage(
       "Add Education",
       Icons.add_circle,
       AppColors.addEducation,
       page: const EducationFormPage(),
+      requiresLogin: true,
     ),
     ItemHomepage(
       "Add Project",

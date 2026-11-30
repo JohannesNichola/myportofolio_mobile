@@ -8,6 +8,8 @@ import 'package:myportofolio_mobile/screens/project_list_screen.dart';
 import 'package:myportofolio_mobile/services/auth_state.dart';
 import 'package:myportofolio_mobile/widgets/auth_guard.dart';
 import 'package:provider/provider.dart';
+import 'package:myportofolio_mobile/screens/education_list_screen.dart';
+import 'package:myportofolio_mobile/screens/experience_list_screen.dart';
 
 /// Drawer menu untuk berpindah antar halaman aplikasi.
 /// Drawer yang sama dipakai di halaman utama dan semua halaman formulir.
@@ -77,6 +79,18 @@ class LeftDrawer extends StatelessWidget {
           ),
           _buildItem(
             context,
+            icon: Icons.work_outline,
+            title: 'Experiences',
+            page: const ExperienceListScreen(),
+          ),
+          _buildItem(
+            context,
+            icon: Icons.school_outlined,
+            title: 'Educations',
+            page: const EducationListScreen(),
+          ),
+          _buildItem(
+            context,
             icon: Icons.folder_outlined,
             title: 'Projects',
             page: const ProjectListScreen(),
@@ -87,12 +101,14 @@ class LeftDrawer extends StatelessWidget {
             icon: Icons.add_circle_outline,
             title: 'Add Experience',
             page: const ExperienceFormPage(),
+            requiresLogin: true,
           ),
           _buildItem(
             context,
             icon: Icons.add_circle_outline,
             title: 'Add Education',
             page: const EducationFormPage(),
+            requiresLogin: true,
           ),
           _buildItem(
             context,
